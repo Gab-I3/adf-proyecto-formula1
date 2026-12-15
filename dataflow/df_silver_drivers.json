@@ -1,0 +1,61 @@
+{
+	"name": "df_silver_drivers",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "bronze_drivers",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				}
+			],
+			"sinks": [],
+			"transformations": [
+				{
+					"name": "derivedColumn1"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          driverId as string,",
+				"          driverRef as string,",
+				"          number as string,",
+				"          code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source1 derive(driver_id = toInteger(trim(driverId)),",
+				"          driver_ref = trim(driverRef),",
+				"          permanent_number = iif(\r",
+				"    trim(number) == '\\\\N' ||\r",
+				"    trim(number) == '',\r",
+				"    toShort(null()),\r",
+				"    toShort(trim(number))\r",
+				"),",
+				"          driver_code = iif(\r",
+				"    trim(code) == '\\\\N' ||\r",
+				"    trim(code) == '',\r",
+				"    toShort(null()),\r",
+				"    toShort(trim(code))\r",
+				"),",
+				"          forename = trim(forename),",
+				"          surname = trim(surname),",
+				"          nationality = ERROR_FUNCTION(''),",
+				"          dob = ERROR_FUNCTION('')) ~> derivedColumn1"
+			]
+		}
+	}
+}
