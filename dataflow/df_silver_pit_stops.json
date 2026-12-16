@@ -1,0 +1,191 @@
+{
+	"name": "df_silver_pit_stops",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "bronze_pit_stops",
+						"type": "DatasetReference"
+					},
+					"name": "source1"
+				},
+				{
+					"dataset": {
+						"referenceName": "silver_races",
+						"type": "DatasetReference"
+					},
+					"name": "source2"
+				},
+				{
+					"dataset": {
+						"referenceName": "silver_drivers",
+						"type": "DatasetReference"
+					},
+					"name": "source3"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "silver_pit_stops",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				}
+			],
+			"transformations": [
+				{
+					"name": "derivedColumn1"
+				},
+				{
+					"name": "derivedColumn2"
+				},
+				{
+					"name": "filter1"
+				},
+				{
+					"name": "exists1"
+				},
+				{
+					"name": "exists2"
+				},
+				{
+					"name": "window1"
+				},
+				{
+					"name": "filter2"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          stop as string,",
+				"          lap as string,",
+				"          time as string,",
+				"          duration as string,",
+				"          milliseconds as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source1",
+				"source(output(",
+				"          race_id as integer,",
+				"          season_year as integer,",
+				"          round_number as integer,",
+				"          circuit_id as integer,",
+				"          race_name as string,",
+				"          race_date as date,",
+				"          race_time_utc as timestamp",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source2",
+				"source(output(",
+				"          driver_id as integer,",
+				"          driver_ref as string,",
+				"          permanent_number as integer,",
+				"          driver_code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as date,",
+				"          nationality as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source3",
+				"source1 derive(race_id = iif(\r",
+				"    isInteger(trim(raceId)),\r",
+				"    toInteger(trim(raceId)),\r",
+				"    toInteger(null())\r",
+				"),",
+				"          driver_id = iif(\r",
+				"    isInteger(trim(driverId)),\r",
+				"    toInteger(trim(driverId)),\r",
+				"    toInteger(null())\r",
+				"),",
+				"          stop_number = iif(\r",
+				"    isShort(trim(stop)),\r",
+				"    toShort(trim(stop)),\r",
+				"    toShort(null())\r",
+				"),",
+				"          lap_number = iif(\r",
+				"    isShort(trim(lap)),\r",
+				"    toShort(trim(lap)),\r",
+				"    toShort(null())\r",
+				"),",
+				"          duration_ms = iif(\r",
+				"    isInteger(trim(milliseconds)),\r",
+				"    toInteger(trim(milliseconds)),\r",
+				"    toInteger(null())\r",
+				")) ~> derivedColumn1",
+				"derivedColumn1 derive(duration_sec = iif(\r",
+				"    isNull(duration_ms),\r",
+				"    toDecimal(null(),8,3),\r",
+				"    toDecimal(\r",
+				"        toDouble(duration_ms) / 1000.0,\r",
+				"        8,\r",
+				"        3\r",
+				"    )\r",
+				")) ~> derivedColumn2",
+				"derivedColumn2 filter(!isNull(race_id) &&",
+				"!isNull(driver_id) &&",
+				"!isNull(stop_number) &&",
+				"stop_number >= 1 &&",
+				"!isNull(lap_number) &&",
+				"lap_number >= 1 &&",
+				"!isNull(duration_ms) &&",
+				"duration_ms > 0 &&",
+				"!isNull(duration_sec) &&",
+				"duration_sec > 0) ~> filter1",
+				"filter1, source2 exists(derivedColumn1@race_id == source2@race_id,",
+				"     negate:false,",
+				"     broadcast: 'auto')~> exists1",
+				"exists1, source3 exists(derivedColumn1@driver_id == source3@driver_id,",
+				"     negate:false,",
+				"     broadcast: 'auto')~> exists2",
+				"exists2 window(over(race_id,",
+				"          driver_id,",
+				"          stop_number),",
+				"     asc(lap_number, true),",
+				"     asc(duration_ms, true),",
+				"     rn = rowNumber()) ~> window1",
+				"window1 filter(rn == 1) ~> filter2",
+				"filter2 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          stop_number as integer,",
+				"          lap_number as integer,",
+				"          duration_ms as integer,",
+				"          duration_sec as decimal(8,3)",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_id,",
+				"          driver_id,",
+				"          stop_number,",
+				"          lap_number,",
+				"          duration_ms,",
+				"          duration_sec",
+				"     )) ~> sink1"
+			]
+		}
+	}
+}
