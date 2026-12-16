@@ -43,7 +43,22 @@
 					"name": "source5"
 				}
 			],
-			"sinks": [],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "silver_quarantine_results",
+						"type": "DatasetReference"
+					},
+					"name": "sink1"
+				},
+				{
+					"dataset": {
+						"referenceName": "silver_results",
+						"type": "DatasetReference"
+					},
+					"name": "sink2"
+				}
+			],
 			"transformations": [
 				{
 					"name": "derivedColumn1"
@@ -65,6 +80,27 @@
 				},
 				{
 					"name": "join1"
+				},
+				{
+					"name": "join2"
+				},
+				{
+					"name": "join3"
+				},
+				{
+					"name": "join4"
+				},
+				{
+					"name": "split1"
+				},
+				{
+					"name": "derivedColumn3"
+				},
+				{
+					"name": "window1"
+				},
+				{
+					"name": "filter1"
 				}
 			],
 			"scriptLines": [
@@ -180,7 +216,8 @@
 				"    isDecimal(trim(fastestLapSpeed)),\r",
 				"    toDecimal(trim(fastestLapSpeed),6,3),\r",
 				"    toDecimal(null(),6,3)\r",
-				")) ~> derivedColumn1",
+				"),",
+				"          status_id = iif(isInteger(trim(statusId)),toInteger(trim(statusId)),toInteger(null()))) ~> derivedColumn1",
 				"derivedColumn1 derive(fastest_lap_ms = iif(\r",
 				"    isNull(fastestLapTime) ||\r",
 				"    trim(fastestLapTime) == '' ||\r",
@@ -218,11 +255,132 @@
 				"     ),",
 				"     skipDuplicateMapInputs: true,",
 				"     skipDuplicateMapOutputs: true) ~> select4",
-				"derivedColumn2, source2 join(derivedColumn1@race_id == ERROR_FUNCTION(''),",
+				"derivedColumn2, select1 join(derivedColumn1@race_id == ref_race_id,",
 				"     joinType:'left',",
 				"     matchType:'exact',",
 				"     ignoreSpaces: false,",
-				"     broadcast: 'auto')~> join1"
+				"     broadcast: 'auto')~> join1",
+				"join1, select2 join(driver_id == ref_driver_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join2",
+				"join2, select3 join(constructor_id == ref_constructor_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join3",
+				"join3, select4 join(status_id == ref_status_id,",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join4",
+				"join4 split(!isNull(result_id) &&\r",
+				"!isNull(race_id) &&\r",
+				"!isNull(driver_id) &&\r",
+				"!isNull(constructor_id) &&\r",
+				"!isNull(points) &&\r",
+				"points >= 0 &&\r",
+				"!isNull(position_order) &&\r",
+				"!isNull(status_id) &&\r",
+				"!isNull(ref_race_id) &&\r",
+				"!isNull(ref_driver_id) &&\r",
+				"!isNull(ref_constructor_id) &&\r",
+				"!isNull(ref_status_id),",
+				"     disjoint: false) ~> split1@(Resultados Validos, Cuarentena)",
+				"split1@Cuarentena derive(quarantine_reason = case(\r",
+				"    isNull(result_id), 'Invalid resultId',\r",
+				"    isNull(race_id), 'Invalid raceId',\r",
+				"    isNull(driver_id), 'Invalid driverId',\r",
+				"    isNull(constructor_id), 'Invalid constructorId',\r",
+				"    isNull(points) || points < 0, 'Invalid or negative points',\r",
+				"    isNull(position_order), 'Invalid positionOrder',\r",
+				"    isNull(status_id), 'Invalid statusId',\r",
+				"    isNull(ref_race_id), 'Race not found in Silver',\r",
+				"    isNull(ref_driver_id), 'Driver not found in Silver',\r",
+				"    isNull(ref_constructor_id), 'Constructor not found in Silver',\r",
+				"    isNull(ref_status_id), 'Status not found in Silver',\r",
+				"    'Integrity validation failed'\r",
+				"),",
+				"          {_source_file} = 'results.csv') ~> derivedColumn3",
+				"split1@Resultados Validos window(over(result_id),",
+				"     asc(race_id, true),",
+				"     asc(driver_id, true),",
+				"     rn = rowNumber()) ~> window1",
+				"window1 filter(rn == 1) ~> filter1",
+				"derivedColumn3 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          quarantine_id as long,",
+				"          raw_result_id as string,",
+				"          raw_race_id as string,",
+				"          raw_driver_id as string,",
+				"          raw_constructor_id as string,",
+				"          raw_points as string,",
+				"          quarantine_reason as string,",
+				"          {_source_file} as string,",
+				"          {_rejected_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          raw_result_id = resultId,",
+				"          raw_race_id = raceId,",
+				"          raw_driver_id = driverId,",
+				"          raw_constructor_id = constructorId,",
+				"          raw_points = points,",
+				"          quarantine_reason,",
+				"          {_source_file}",
+				"     )) ~> sink1",
+				"filter1 sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          result_id as integer,",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          constructor_id as integer,",
+				"          driver_number as integer,",
+				"          grid_position as integer,",
+				"          final_position as integer,",
+				"          position_order as integer,",
+				"          points as decimal(6,2),",
+				"          laps_completed as integer,",
+				"          race_time_ms as long,",
+				"          fastest_lap_ms as integer,",
+				"          fastest_lap_speed_kph as decimal(6,3),",
+				"          status_id as integer",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          result_id,",
+				"          race_id,",
+				"          driver_id,",
+				"          constructor_id,",
+				"          driver_number,",
+				"          grid_position,",
+				"          final_position,",
+				"          position_order,",
+				"          points,",
+				"          laps_completed,",
+				"          race_time_ms,",
+				"          fastest_lap_ms,",
+				"          fastest_lap_speed_kph,",
+				"          status_id",
+				"     )) ~> sink2"
 			]
 		}
 	}
