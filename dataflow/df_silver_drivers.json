@@ -30,6 +30,12 @@
 				},
 				{
 					"name": "filter1"
+				},
+				{
+					"name": "window1"
+				},
+				{
+					"name": "filter2"
 				}
 			],
 			"scriptLines": [
@@ -113,13 +119,16 @@
 				"            )\r",
 				"        )\r",
 				"    )\r",
-				")\r",
-				") ~> derivedColumn1",
+				")) ~> derivedColumn1",
 				"derivedColumn1 filter(!isNull(driver_id) &&",
 				"!isNull(driver_ref) &&",
 				"!isNull(forename) &&",
 				"!isNull(surname)) ~> filter1",
-				"filter1 sink(allowSchemaDrift: true,",
+				"filter1 window(over(driver_id),",
+				"     asc(driver_id, true),",
+				"     rn = rowNumber()) ~> window1",
+				"window1 filter(rn == 1) ~> filter2",
+				"filter2 sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     input(",
 				"          driver_id as integer,",
