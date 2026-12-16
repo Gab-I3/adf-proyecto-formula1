@@ -13,10 +13,60 @@
 						"type": "DatasetReference"
 					},
 					"name": "source1"
+				},
+				{
+					"dataset": {
+						"referenceName": "silver_races",
+						"type": "DatasetReference"
+					},
+					"name": "source2"
+				},
+				{
+					"dataset": {
+						"referenceName": "silver_drivers",
+						"type": "DatasetReference"
+					},
+					"name": "source3"
+				},
+				{
+					"dataset": {
+						"referenceName": "silver_constructors",
+						"type": "DatasetReference"
+					},
+					"name": "source4"
+				},
+				{
+					"dataset": {
+						"referenceName": "silver_status",
+						"type": "DatasetReference"
+					},
+					"name": "source5"
 				}
 			],
 			"sinks": [],
-			"transformations": [],
+			"transformations": [
+				{
+					"name": "derivedColumn1"
+				},
+				{
+					"name": "derivedColumn2"
+				},
+				{
+					"name": "select1"
+				},
+				{
+					"name": "select2"
+				},
+				{
+					"name": "select3"
+				},
+				{
+					"name": "select4"
+				},
+				{
+					"name": "join1"
+				}
+			],
 			"scriptLines": [
 				"source(output(",
 				"          resultId as string,",
@@ -41,7 +91,138 @@
 				"     allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     isolationLevel: 'READ_UNCOMMITTED',",
-				"     format: 'table') ~> source1"
+				"     format: 'table') ~> source1",
+				"source(output(",
+				"          race_id as integer,",
+				"          season_year as integer,",
+				"          round_number as integer,",
+				"          circuit_id as integer,",
+				"          race_name as string,",
+				"          race_date as date,",
+				"          race_time_utc as timestamp",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source2",
+				"source(output(",
+				"          driver_id as integer,",
+				"          driver_ref as string,",
+				"          permanent_number as integer,",
+				"          driver_code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as date,",
+				"          nationality as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source3",
+				"source(output(",
+				"          constructor_id as integer,",
+				"          constructor_ref as string,",
+				"          constructor_name as string,",
+				"          nationality as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source4",
+				"source(output(",
+				"          status_id as integer,",
+				"          status_description as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> source5",
+				"source1 derive(result_id = iif(isInteger(trim(resultId)),toInteger(trim(resultId)),toInteger(null())),",
+				"          race_id = iif(isInteger(trim(raceId)),toInteger(trim(raceId)),toInteger(null())),",
+				"          driver_id = iif(isInteger(trim(driverId)),toInteger(trim(driverId)),toInteger(null())),",
+				"          constructor_id = iif(isInteger(trim(constructorId)),toInteger(trim(constructorId)),toInteger(null())),",
+				"          driver_number = iif(\r",
+				"    isShort(trim(number)),\r",
+				"    toShort(trim(number)),\r",
+				"    toShort(null())\r",
+				"),",
+				"          grid_position = iif(\r",
+				"    isShort(trim(grid)),\r",
+				"    toShort(trim(grid)),\r",
+				"    toShort(null())\r",
+				"),",
+				"          final_position = iif(\r",
+				"    isShort(trim(position)),\r",
+				"    toShort(trim(position)),\r",
+				"    toShort(null())\r",
+				"),",
+				"          position_order = iif(\r",
+				"    isShort(trim(positionOrder)),\r",
+				"    toShort(trim(positionOrder)),\r",
+				"    toShort(null())\r",
+				"),",
+				"          points = iif(\r",
+				"    isDecimal(trim(points)),\r",
+				"    toDecimal(trim(points),6,2),\r",
+				"    toDecimal(null(),6,2)\r",
+				"),",
+				"          laps_completed = iif(\r",
+				"    isShort(trim(laps)),\r",
+				"    toShort(trim(laps)),\r",
+				"    toShort(0)\r",
+				"),",
+				"          race_time_ms = iif(\r",
+				"    isLong(trim(milliseconds)),\r",
+				"    toLong(trim(milliseconds)),\r",
+				"    toLong(null())\r",
+				"),",
+				"          fastest_lap_speed_kph = iif(\r",
+				"    isDecimal(trim(fastestLapSpeed)),\r",
+				"    toDecimal(trim(fastestLapSpeed),6,3),\r",
+				"    toDecimal(null(),6,3)\r",
+				")) ~> derivedColumn1",
+				"derivedColumn1 derive(fastest_lap_ms = iif(\r",
+				"    isNull(fastestLapTime) ||\r",
+				"    trim(fastestLapTime) == '' ||\r",
+				"    trim(fastestLapTime) == '\\\\N',\r",
+				"    toInteger(null()),\r",
+				"    iif(\r",
+				"        instr(trim(fastestLapTime), ':') > 0 &&\r",
+				"        instr(trim(fastestLapTime), '.') > 0 &&\r",
+				"        isInteger(substringIndex(trim(fastestLapTime), ':', 1)) &&\r",
+				"        isInteger(substringIndex(substringIndex(trim(fastestLapTime), ':', -1), '.', 1)) &&\r",
+				"        isInteger(substringIndex(substringIndex(trim(fastestLapTime), ':', -1), '.', -1)),\r",
+				"        toInteger(substringIndex(trim(fastestLapTime), ':', 1)) * 60000 +\r",
+				"        toInteger(substringIndex(substringIndex(trim(fastestLapTime), ':', -1), '.', 1)) * 1000 +\r",
+				"        toInteger(substringIndex(substringIndex(trim(fastestLapTime), ':', -1), '.', -1)),\r",
+				"        toInteger(null())\r",
+				"    )\r",
+				")) ~> derivedColumn2",
+				"source2 select(mapColumn(",
+				"          ref_race_id = race_id",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select1",
+				"source3 select(mapColumn(",
+				"          ref_driver_id = driver_id",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select2",
+				"source4 select(mapColumn(",
+				"          ref_constructor_id = constructor_id",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select3",
+				"source5 select(mapColumn(",
+				"          ref_status_id = status_id",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> select4",
+				"derivedColumn2, source2 join(derivedColumn1@race_id == ERROR_FUNCTION(''),",
+				"     joinType:'left',",
+				"     matchType:'exact',",
+				"     ignoreSpaces: false,",
+				"     broadcast: 'auto')~> join1"
 			]
 		}
 	}
