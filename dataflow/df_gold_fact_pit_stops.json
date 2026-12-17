@@ -293,7 +293,7 @@
 				"",
 				"&& !isNull(duration_sec)",
 				"&& duration_sec > 0) ~> filter1",
-				"filter1, select1 join(source1@race_id == sr_race_id,",
+				"filter1, select1 join(race_id == sr_race_id,",
 				"     joinType:'inner',",
 				"     matchType:'exact',",
 				"     ignoreSpaces: false,",
