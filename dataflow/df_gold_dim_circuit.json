@@ -24,7 +24,11 @@
 					"name": "sink1"
 				}
 			],
-			"transformations": [],
+			"transformations": [
+				{
+					"name": "derivedColumn1"
+				}
+			],
 			"scriptLines": [
 				"source(output(",
 				"          circuit_id as integer,",
@@ -40,7 +44,33 @@
 				"     validateSchema: false,",
 				"     isolationLevel: 'READ_UNCOMMITTED',",
 				"     format: 'table') ~> source1",
-				"source1 sink(allowSchemaDrift: true,",
+				"source1 derive(country = upper(\r",
+				"    case(\r",
+				"        lower(trim(country)) == 'uk'\r",
+				"        || lower(trim(country)) == 'u.k.',\r",
+				"        'United Kingdom',\r",
+				"\r",
+				"        lower(trim(country)) == 'usa'\r",
+				"        || lower(trim(country)) == 'u.s.a.'\r",
+				"        || lower(trim(country)) == 'united states',\r",
+				"        'United States',\r",
+				"\r",
+				"        lower(trim(country)) == 'uae',\r",
+				"        'United Arab Emirates',\r",
+				"\r",
+				"        lower(trim(country)) == 'korea',\r",
+				"        'South Korea',\r",
+				"\r",
+				"        trim(country)\r",
+				"    )\r",
+				"),",
+				"          location = case(\r",
+				"    lower(trim(location)) == 'rio de janeiro',\r",
+				"    'Rio de Janeiro',\r",
+				"\r",
+				"    initCap(trim(location))\r",
+				")) ~> derivedColumn1",
+				"derivedColumn1 sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     input(",
 				"          circuit_sk as integer,",

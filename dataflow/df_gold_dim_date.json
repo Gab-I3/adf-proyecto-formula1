@@ -30,6 +30,9 @@
 				},
 				{
 					"name": "aggregate1"
+				},
+				{
+					"name": "derivedColumn2"
 				}
 			],
 			"scriptLines": [
@@ -54,8 +57,9 @@
 				"          month = toByte(month(race_date)),",
 				"          month_name = toString(race_date, 'MMMM', 'en-US'),",
 				"          day_of_week = toString(race_date, 'EEEE', 'en-US')) ~> derivedColumn1",
-				"source1 aggregate(groupBy(race_date),",
+				"derivedColumn2 aggregate(groupBy(race_date),",
 				"     aux_race_id = first(race_id)) ~> aggregate1",
+				"source1 derive(race_name = initCap(trim(race_name))) ~> derivedColumn2",
 				"derivedColumn1 sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     input(",
